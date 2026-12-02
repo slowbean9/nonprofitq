@@ -1,0 +1,196 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { buildWeeks, dailySvg, summarySentence, weekMarkdown, md, kst } from '../../lib/weekly';
+
+export function getStaticPaths() {
+  const weeks = buildWeeks();
+  return weeks.map((w, k) => ({
+    params: { start: w.slug },
+    props: { w, prev: weeks[k + 1], next: weeks[k - 1] },
+  }));
+}
+const { w, prev, next } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const usePrev = prev && !prev.partial && !w.partial ? prev : undefined;
+const delta = (a: number, b?: number) => (b === undefined ? '' : `전주 ${a - b >= 0 ? '+' : ''}${a - b}`);
+const top = w.byTarget[0]?.n ?? 1;
+const srcTop = w.bySource[0]?.n ?? 1;
+const mdText = weekMarkdown(w, prev);
+const MAX = 12;
+---
+<Layout title={`주간 리포트 ${w.start} · 공익큐레이션`} active="weekly">
+  <main class="wrap">
+    <nav class="crumb"><a href={`${base}/weekly/`}>← 주간 리포트 목록</a></nav>
+    <section class="head">
+      <p class="eyebrow">주간 이슈 리포트
+        {w.inProgress && <span class="flag">진행 중</span>}
+        {w.partial && <span class="flag soft">일부 수집</span>}
+      </p>
+      <h1 class="page-title">{md(w.start)} ~ {md(w.end)}</h1>
+      <p class="lead">{summarySentence(w, prev)}</p>
+      <div class="actions">
+        <button class="btn" id="copy">마크다운으로 복사</button>
+        <button class="btn" onclick="window.print()">인쇄·PDF 저장</button>
+        <span class="copied" id="copied" role="status"></span>
+      </div>
+    </section>
+
+    {(w.partial || w.inProgress) && (
+      <p class="notice">
+        {w.partial && '이 주에는 일부 출처의 수집이 시작되기 전 기간이 섞여 있어, 실제보다 적게 집계됐을 수 있습니다. '}
+        {w.inProgress && '아직 끝나지 않은 주라 내용이 계속 바뀝니다. '}
+        전주 대비 수치는 완전한 주끼리만 비교합니다.
+      </p>
+    )}
+
+    <div class="kpis">
+      <div class="card kpi"><p class="l">정책·제도 동향</p><p class="v">{w.policy.length}</p><p class="s">{delta(w.policy.length, usePrev?.policy.length) || '보건복지부 보도자료·공고'}</p></div>
+      <div class="card kpi"><p class="l">언론·현장 이슈</p><p class="v">{w.news.length}</p><p class="s">{delta(w.news.length, usePrev?.news.length) || '더버터·에이블뉴스'}</p></div>
+      <div class="card kpi"><p class="l">공모·공고</p><p class="v">{w.grants.length}</p><p class="s">보건복지부 공지</p></div>
+      <div class="card kpi"><p class="l">가장 많이 언급된 대상</p><p class="v v-sm">{w.byTarget[0]?.name ?? '—'}</p><p class="s">{w.byTarget[0] ? `${w.byTarget[0].n}건` : '해당 없음'}</p></div>
+    </div>
+
+    <div class="duo">
+      <section class="card chart">
+        <h2>요일별 이슈량</h2>
+        <p class="sub">정책·제도와 언론·현장 이슈가 어느 요일에 몰렸는지 보여줍니다.</p>
+        <div class="legend"><span><i style="background:var(--c1)"></i>정책·제도</span><span><i style="background:var(--c2)"></i>언론·현장</span></div>
+        <div set:html={dailySvg(w.daily)}></div>
+        <details class="tbl"><summary>표로 보기</summary>
+          <table><thead><tr><th>날짜</th><th>정책·제도</th><th>언론·현장</th></tr></thead>
+            <tbody>{w.daily.map((d) => <tr><td>{d.date}</td><td>{d.p}</td><td>{d.n}</td></tr>)}</tbody></table>
+        </details>
+      </section>
+      <section class="card chart">
+        <h2>대상별 이슈량</h2>
+        <p class="sub">제목·요약에 대상 키워드가 들어간 자료의 건수입니다.</p>
+        {w.byTarget.length ? (
+          <div class="hb">
+            {w.byTarget.slice(0, 8).map((t) => (
+              <div class="r" data-tip={`${t.name}: ${t.n}건`} tabindex="0">
+                <span class="n">{t.name}</span>
+                <div class="t"><div class="f" style={`width:${(t.n / top) * 100}%`}></div></div>
+                <span class="v">{t.n}</span>
+              </div>
+            ))}
+          </div>
+        ) : <p class="nodata">대상 키워드가 언급된 자료가 없습니다.</p>}
+        <h2 class="mt">출처별 건수</h2>
+        <div class="hb">
+          {w.bySource.map((s) => (
+            <div class="r" data-tip={`${s.name}: ${s.n}건`} tabindex="0">
+              <span class="n">{s.name}</span>
+              <div class="t"><div class="f" style={`width:${(s.n / srcTop) * 100}%`}></div></div>
+              <span class="v">{s.n}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+
+    <section class="block">
+      <h2>정책·제도 동향 <span>{w.policy.length}건</span></h2>
+      <p class="hint">보건복지부 보도자료와 공고</p>
+      <ul>
+        {w.policy.map((i, k) => (
+          <li hidden={k >= MAX} data-more={k >= MAX ? '' : undefined}>
+            <a href={i.url} target="_blank" rel="noopener noreferrer">{i.title}</a>
+            <div class="m">{i.source} · {kst(i.publishedAt)}{i.category === 'grant' ? ' · 공고' : ''}</div>
+          </li>
+        ))}
+      </ul>
+      {w.policy.length > MAX && <button class="btn more" data-more-btn>나머지 {w.policy.length - MAX}건 더 보기</button>}
+    </section>
+
+    <section class="block">
+      <h2>언론·현장 이슈 <span>{w.news.length}건</span></h2>
+      <p class="hint">기사 제목과 링크 · 저작권은 각 언론사에 있습니다</p>
+      <ul>
+        {w.news.map((i, k) => (
+          <li hidden={k >= MAX} data-more={k >= MAX ? '' : undefined}>
+            <a href={i.url} target="_blank" rel="noopener noreferrer">{i.title}</a>
+            <div class="m">{i.source} · {kst(i.publishedAt)}</div>
+          </li>
+        ))}
+      </ul>
+      {w.news.length > MAX && <button class="btn more" data-more-btn>나머지 {w.news.length - MAX}건 더 보기</button>}
+    </section>
+
+    <nav class="pager">
+      {prev ? <a class="btn" href={`${base}/weekly/${prev.slug}/`}>← {md(prev.start)}~{md(prev.end)}</a> : <span></span>}
+      {next ? <a class="btn" href={`${base}/weekly/${next.slug}/`}>{md(next.start)}~{md(next.end)} →</a> : <span></span>}
+    </nav>
+
+    <footer class="site">
+      출처: 보건복지부, 더버터, 에이블뉴스. 공개 데이터를 자동 수집·집계한 자료이며 인용 전 원문 확인이 필요합니다.
+    </footer>
+  </main>
+
+  <script id="md" type="application/json" set:html={JSON.stringify(mdText).replace(/</g, '\\u003c')}></script>
+
+  <style>
+    .crumb { padding-top: 22px; font-size: 14px; }
+    .crumb a { color: var(--accent-ink); text-decoration: none; font-weight: 600; }
+    .head { padding: 14px 0 18px; }
+    .flag { margin-left: 8px; font-size: 11px; font-weight: 800; background: var(--c2); color: var(--on-accent); padding: 2px 8px; border-radius: 6px; }
+    .flag.soft { background: var(--accent-tint2); color: var(--accent-ink); }
+    .head .lead { max-width: 760px; font-size: 17px; line-height: 1.7; color: var(--ink); }
+    .actions { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+    .copied { font-size: 13px; color: var(--ink2); }
+    .notice { margin: 0 0 14px; }
+    .v-sm { font-size: 22px !important; padding: 5px 0; }
+    .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+    .chart { padding: 18px 20px 20px; }
+    .chart h2 { margin: 0; font-size: 16px; letter-spacing: -0.02em; }
+    .chart h2.mt { margin-top: 22px; }
+    .chart .sub { margin: 2px 0 14px; font-size: 13px; color: var(--ink2); }
+    .hb { display: grid; gap: 9px; margin-top: 8px; }
+    .hb .r { display: grid; grid-template-columns: minmax(70px, 110px) 1fr 36px; gap: 10px; align-items: center; font-size: 13px; }
+    .hb .n { color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hb .t { height: 12px; }
+    .hb .f { height: 12px; background: var(--c1); border-radius: 0 4px 4px 0; min-width: 2px; }
+    .hb .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .nodata { color: var(--ink2); font-size: 14px; }
+    .legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink2); margin-bottom: 8px; }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+    :global(svg.trend) { width: 100%; height: auto; display: block; }
+    :global(svg.trend text) { fill: var(--muted); font-size: 11px; font-family: inherit; }
+    :global(svg.trend .gl) { stroke: var(--grid); stroke-width: 1; }
+    :global(svg.trend .ax) { stroke: var(--axis); stroke-width: 1; }
+    :global(svg.trend .hit) { fill: transparent; }
+    :global(svg.trend .hit:hover) { fill: var(--accent-tint); opacity: .6; }
+    details.tbl { margin-top: 10px; font-size: 13px; color: var(--ink2); }
+    details.tbl summary { cursor: pointer; font-weight: 600; }
+    details.tbl table { border-collapse: collapse; margin-top: 8px; width: 100%; }
+    details.tbl th, details.tbl td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+    .block { margin-top: 26px; }
+    .block h2 { margin: 0 0 2px; font-size: 18px; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 8px; }
+    .block h2 span { color: var(--accent-ink); font-size: 15px; }
+    .block .hint { margin: 0 0 10px; color: var(--ink2); font-size: 13px; }
+    .block ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .block li { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+    .block li a { font-weight: 600; font-size: 15px; text-decoration: none; line-height: 1.45; }
+    .block li a:hover { color: var(--accent-ink); text-decoration: underline; }
+    .block li .m { color: var(--ink2); font-size: 12px; margin-top: 3px; }
+    .block .more { margin-top: 10px; }
+    .pager { display: flex; justify-content: space-between; margin-top: 32px; gap: 8px; }
+    .pager .btn { text-decoration: none; }
+    @media (max-width: 760px) { .duo { grid-template-columns: 1fr; } }
+    @media print {
+      .topbar, .actions, .more, .pager, #tip { display: none !important; }
+      body { background: #fff; }
+      li[hidden] { display: block !important; }
+    }
+  </style>
+
+  <script is:inline>
+    document.querySelectorAll('[data-more-btn]').forEach((b) => b.addEventListener('click', () => {
+      b.closest('.block').querySelectorAll('li[hidden]').forEach((li) => (li.hidden = false)); b.remove();
+    }));
+    document.getElementById('copy').addEventListener('click', async () => {
+      const out = document.getElementById('copied');
+      try { await navigator.clipboard.writeText(JSON.parse(document.getElementById('md').textContent)); out.textContent = '복사했습니다'; }
+      catch { out.textContent = '복사에 실패했습니다. 브라우저 권한을 확인하세요.'; }
+    });
+  </script>
+</Layout>

@@ -21,6 +21,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
         <nav class="tabs-nav" aria-label="주 메뉴">
           <a href={`${base}/`} aria-current={active === 'home' ? 'page' : undefined}>큐레이션</a>
           <a href={`${base}/analysis/`} aria-current={active === 'analysis' ? 'page' : undefined}>환경분석 노트</a>
+          <a href={`${base}/weekly/`} aria-current={active === 'weekly' ? 'page' : undefined}>주간 리포트</a>
         </nav>
       </div>
     </header>
