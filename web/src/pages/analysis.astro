@@ -1,17 +1,15 @@
 ---
+import Layout from '../layouts/Layout.astro';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const data = JSON.parse(readFileSync(resolve(process.cwd(), '../data/latest.json'), 'utf8'));
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 // 클라이언트로 넘길 최소 필드만 (<는 스크립트 태그 종료 방지를 위해 이스케이프)
-const slim = data.items.map((i: any) => ({
-  t: i.title, s: i.summary, u: i.url, src: i.source, c: i.category, d: i.publishedAt, g: i.tags,
-}));
+const slim = data.items.map((i: any) => ({ t: i.title, s: i.summary, u: i.url, src: i.source, c: i.category, d: i.publishedAt, g: i.tags }));
 const json = JSON.stringify(slim).replace(/</g, '\\u003c');
 
-// 대상 선택지: 키는 복지서비스 태그명, kw 는 뉴스·공고 제목/요약 매칭용 키워드
+// kw: 뉴스·공고 제목/요약 매칭용 키워드
 const TARGETS = [
   { name: '영유아', kw: ['영유아', '보육', '어린이집'] },
   { name: '아동', kw: ['아동', '어린이'] },
@@ -26,193 +24,352 @@ const TARGETS = [
   { name: '한부모·조손', kw: ['한부모', '조손'] },
 ];
 ---
-<html lang="ko">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>환경분석 노트 · 공익큐레이션</title>
-    <style>
-      :root { --bg:#f7f7f5; --card:#fff; --ink:#1c1c1a; --mute:#6b6b66; --line:#e4e3de; --accent:#1f6f5c; --accent-bg:#e3f1ed; --warn:#8a5a00; --warn-bg:#fff4d6; }
-      @media (prefers-color-scheme: dark) { :root { --bg:#161615; --card:#201f1d; --ink:#ecebe6; --mute:#9a9992; --line:#33322f; --accent:#6fcdb4; --accent-bg:#1d332d; --warn:#e8c26a; --warn-bg:#3a2f12; } }
-      * { box-sizing: border-box; }
-      body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system,"Pretendard","Malgun Gothic",sans-serif; }
-      header, main { max-width: 980px; margin: 0 auto; padding: 0 20px; }
-      header { padding-top: 28px; }
-      nav a { color:var(--accent); font-size:14px; text-decoration:none; margin-right:14px; }
-      nav a[aria-current] { font-weight:700; text-decoration:underline; }
-      h1 { margin:10px 0 0; font-size:24px; }
-      .sub { color:var(--mute); font-size:14px; margin:4px 0 18px; }
-      .step { font-size:13px; font-weight:700; color:var(--mute); margin:14px 0 6px; }
-      .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-      .chip, .btn { border:1px solid var(--line); background:var(--card); color:var(--ink); padding:6px 12px; border-radius:999px; font-size:14px; cursor:pointer; font-family:inherit; }
-      .chip[aria-pressed="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent); font-weight:600; }
-      .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600; border-radius:10px; padding:9px 16px; }
-      input[type=text], select { padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); font-size:15px; font-family:inherit; }
-      input[type=text] { flex:1; min-width:220px; }
-      .notice { background:var(--warn-bg); color:var(--warn); border-radius:10px; padding:10px 14px; font-size:13px; margin:16px 0; }
-      section.res { margin-top:26px; }
-      section.res h2 { font-size:18px; margin:0 0 4px; }
-      .hint { color:var(--mute); font-size:13px; margin:0 0 10px; }
-      .stats { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
-      .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:6px 12px; font-size:13px; }
-      .stat b { color:var(--accent); }
-      ul { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
-      li { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
-      li a { color:inherit; text-decoration:none; font-weight:600; font-size:15px; }
-      li a:hover { text-decoration:underline; }
-      li .m { color:var(--mute); font-size:12px; margin-top:2px; }
-      li .s { color:var(--mute); font-size:13px; margin-top:2px; }
-      .empty { color:var(--mute); font-size:14px; padding:10px 0; }
-      .more { margin-top:8px; }
-      footer { max-width:980px; margin:32px auto; padding:0 20px; color:var(--mute); font-size:12px; }
-    </style>
-  </head>
-  <body>
-    <header>
-      <nav><a href={`${base}/`}>← 큐레이션</a><a href={`${base}/analysis/`} aria-current="page">환경분석 노트</a></nav>
-      <h1>환경분석 노트</h1>
-      <p class="sub">공모사업 계획서의 환경분석(필요성 근거)용 자료를 대상별로 모아 출처·링크와 함께 정리합니다 · 기준일 {data.date}</p>
+<Layout title="환경분석 노트 · 공익큐레이션" active="analysis">
+  <main class="wrap">
+    <section class="head">
+      <p class="eyebrow">공모사업 계획서용 · 기준일 <span id="base">{data.date}</span></p>
+      <h1 class="page-title">환경분석 노트</h1>
+      <p class="lead">사업 대상을 고르면 정책 동향, 이미 시행 중인 서비스, 현장 이슈를 숫자와 차트로 정리하고 출처가 붙은 근거 자료로 내보냅니다.</p>
+    </section>
 
-      <div class="step">① 사업 대상 선택 (여러 개 선택 가능)</div>
-      <div class="bar" id="targets">
-        {TARGETS.map((t) => <button class="chip" data-name={t.name} data-kw={t.kw.join(',')} aria-pressed="false">{t.name}</button>)}
+    <section class="card setup" aria-label="분석 조건">
+      <div class="q">
+        <div class="qh"><b>1</b>사업 대상 <small>여러 개 선택 가능</small></div>
+        <div class="chips" id="targets">
+          {TARGETS.map((t) => <button class="chip" data-name={t.name} data-kw={t.kw.join(',')} aria-pressed="false">{t.name}</button>)}
+        </div>
       </div>
-
-      <div class="step">② 추가 키워드 (선택, 쉼표로 구분) · ③ 기간</div>
-      <div class="bar">
-        <input type="text" id="kw" placeholder="예: 돌봄, 일자리, 자립" aria-label="추가 키워드" />
-        <select id="days" aria-label="기간">
-          <option value="30">최근 30일</option>
-          <option value="14">최근 14일</option>
-          <option value="7">최근 7일</option>
-          <option value="90">최근 90일</option>
-          <option value="0">전체</option>
-        </select>
+      <div class="q two">
+        <div>
+          <div class="qh"><b>2</b>추가 키워드 <small>선택 · 쉼표로 구분</small></div>
+          <input type="text" class="field" id="kw" placeholder="예) 돌봄, 일자리, 자립" aria-label="추가 키워드" />
+        </div>
+        <div>
+          <div class="qh"><b>3</b>기간</div>
+          <select class="field" id="days" aria-label="기간">
+            <option value="30">최근 30일</option>
+            <option value="14">최근 14일</option>
+            <option value="7">최근 7일</option>
+            <option value="90">최근 90일</option>
+            <option value="0">전체</option>
+          </select>
+        </div>
         <button class="btn primary" id="run">분석하기</button>
       </div>
-      <div class="notice">공개 데이터를 자동 수집한 자료입니다. 계획서에 인용하기 전에 반드시 원문(링크)을 확인하세요. 통계 수치는 아직 포함되지 않습니다. <span id="range"></span></div>
-    </header>
+      <p class="notice">공개 데이터를 자동 수집한 자료입니다. 계획서에 인용하기 전에 반드시 원문(링크)을 확인하세요. 통계 수치(대상 인구 등)는 아직 포함되지 않습니다. <span id="range"></span></p>
+    </section>
 
-    <main id="out" hidden>
-      <div class="bar" style="margin-top:8px">
-        <button class="btn" id="copy">마크다운으로 복사</button>
-        <span class="hint" id="copied" style="margin:0"></span>
+    <section class="card empty" id="empty">
+      <p>대상을 하나 이상 고르고 <b>분석하기</b>를 누르면 결과가 여기에 나타납니다.</p>
+    </section>
+
+    <div id="out" hidden>
+      <section class="card summary">
+        <div>
+          <p class="eyebrow">한눈에 보기</p>
+          <p class="sentence" id="sentence"></p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="copy">마크다운으로 복사</button>
+          <span class="copied" id="copied" role="status"></span>
+        </div>
+      </section>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="duo">
+        <section class="card chart" id="c-min"></section>
+        <section class="card chart" id="c-theme"></section>
       </div>
-      <section class="res" id="s-policy"></section>
-      <section class="res" id="s-welfare"></section>
-      <section class="res" id="s-news"></section>
-    </main>
-    <footer>출처: 한국사회보장정보원·복지로(공공데이터포털), 보건복지부, 더버터, 에이블뉴스. 뉴스는 제목과 링크만 제공하며 저작권은 각 언론사에 있습니다.</footer>
+      <section class="card chart" id="c-trend"></section>
 
-    <script id="data" type="application/json" set:html={json}></script>
-    <script is:inline>
-      const items = JSON.parse(document.getElementById('data').textContent);
-      const baseDate = document.querySelector('.sub').textContent.match(/\d{4}-\d{2}-\d{2}/)[0];
-      const kst = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(0, 10);
-      const known = new Set([...document.querySelectorAll('#targets .chip')].map((b) => b.dataset.name));
-      const $ = (id) => document.getElementById(id);
-      let result = null;
+      <section class="block" id="s-policy"></section>
+      <section class="block" id="s-welfare"></section>
+      <section class="block" id="s-news"></section>
+    </div>
 
-      // 수집 데이터 범위 안내 (뉴스·공고 기준)
-      const dated = items.filter((i) => i.c !== 'welfare').map((i) => kst(i.d)).sort();
-      $('range').textContent = dated.length ? `뉴스·공고는 ${dated[0]} 이후 수집분만 있습니다.` : '';
+    <footer class="site">
+      출처: 한국사회보장정보원·복지로(공공데이터포털), 보건복지부, 더버터, 에이블뉴스.<br />
+      뉴스는 제목과 링크만 제공하며 저작권은 각 언론사에 있습니다.
+    </footer>
+  </main>
 
-      document.getElementById('targets').addEventListener('click', (e) => {
-        const b = e.target.closest('.chip'); if (!b) return;
-        b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+  <style is:global>
+    .head { padding: 40px 0 22px; }
+    .setup { padding: 22px; display: grid; gap: 20px; }
+    .qh { font-weight: 700; font-size: 15px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .qh b { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12px; display: inline-grid; place-items: center; }
+    .qh small { font-weight: 500; color: var(--ink2); font-size: 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .q.two { display: grid; grid-template-columns: 1fr 200px auto; gap: 14px; align-items: end; }
+    .q.two .field { width: 100%; }
+    .q.two .btn.primary { height: 42px; }
+    .setup .notice { margin: 0; }
+    .empty { margin-top: 18px; padding: 36px 20px; text-align: center; color: var(--ink2); }
+    .empty p { margin: 0; }
+    #out { margin-top: 18px; display: grid; gap: 16px; }
+    .summary { padding: 20px 22px; display: flex; gap: 20px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; border-left: 4px solid var(--accent); }
+    .summary .eyebrow { margin-bottom: 4px; }
+    .sentence { margin: 0; font-size: 17px; line-height: 1.7; max-width: 720px; }
+    .sentence strong { color: var(--accent-ink); }
+    .actions { display: flex; align-items: center; gap: 10px; }
+    .copied { font-size: 13px; color: var(--ink2); }
+    .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .chart { padding: 18px 20px 20px; }
+    .chart h2 { margin: 0; font-size: 16px; letter-spacing: -0.02em; }
+    .chart .sub { margin: 2px 0 14px; font-size: 13px; color: var(--ink2); }
+    /* 가로 막대 */
+    .hb { display: grid; gap: 9px; }
+    .hb .r { display: grid; grid-template-columns: minmax(70px, 120px) 1fr 40px; gap: 10px; align-items: center; font-size: 13px; }
+    .hb .n { color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hb .t { height: 12px; }
+    .hb .f { height: 12px; background: var(--c1); border-radius: 0 4px 4px 0; min-width: 2px; }
+    .hb .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .hb .r:hover .f { filter: brightness(1.12); }
+    .nodata { color: var(--ink2); font-size: 14px; padding: 8px 0; }
+    /* 추이 */
+    .legend { display: flex; gap: 16px; font-size: 13px; color: var(--ink2); margin-bottom: 8px; flex-wrap: wrap; }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+    svg.trend { width: 100%; height: auto; display: block; }
+    svg.trend text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+    svg.trend .gl { stroke: var(--grid); stroke-width: 1; }
+    svg.trend .ax { stroke: var(--axis); stroke-width: 1; }
+    svg.trend .hit { fill: transparent; }
+    svg.trend .hit:hover { fill: var(--accent-tint); opacity: .6; }
+    details.tbl { margin-top: 10px; font-size: 13px; color: var(--ink2); }
+    details.tbl summary { cursor: pointer; font-weight: 600; }
+    details.tbl table { border-collapse: collapse; margin-top: 8px; width: 100%; }
+    details.tbl th, details.tbl td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+    /* 목록 */
+    .block h2 { margin: 6px 0 2px; font-size: 18px; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 8px; }
+    .block h2 span { color: var(--accent-ink); font-size: 15px; }
+    .block .hint { margin: 0 0 10px; color: var(--ink2); font-size: 13px; }
+    .block ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .block li { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+    .block li a { font-weight: 600; font-size: 15px; text-decoration: none; line-height: 1.45; }
+    .block li a:hover { color: var(--accent-ink); text-decoration: underline; }
+    .block li .m { color: var(--ink2); font-size: 12px; margin-top: 3px; }
+    .block li .s { color: var(--ink2); font-size: 13px; margin-top: 3px; }
+    .block .empty-l { color: var(--ink2); font-size: 14px; padding: 10px 2px; }
+    .block .more { margin-top: 10px; }
+    @media (max-width: 760px) {
+      .duo { grid-template-columns: 1fr; }
+      .q.two { grid-template-columns: 1fr; }
+      .q.two .btn.primary { width: 100%; }
+      .hb .r { grid-template-columns: minmax(60px, 96px) 1fr 36px; }
+    }
+  </style>
+
+  <script id="data" type="application/json" set:html={json}></script>
+  <script is:inline>
+    const items = JSON.parse(document.getElementById('data').textContent);
+    const baseDate = document.getElementById('base').textContent.trim();
+    const $ = (id) => document.getElementById(id);
+    const kst = (iso) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(0, 10);
+    const known = new Set([...document.querySelectorAll('#targets .chip')].map((b) => b.dataset.name));
+    const SVG = 'http://www.w3.org/2000/svg';
+    let result = null, ran = false;
+
+    const dated = items.filter((i) => i.c !== 'welfare').map((i) => kst(i.d)).sort();
+    $('range').textContent = dated.length ? `뉴스·공고는 ${dated[0]} 이후 수집분만 있습니다.` : '';
+
+    function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function svg(tag, attrs = {}) { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+    const ministry = (i) => (i.src.split('·')[1] ?? i.src);
+    const shiftDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    const countBy = (arr) => Object.entries(arr.reduce((m, k) => ((m[k] = (m[k] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1]);
+
+    // ---------- 카드 목록 ----------
+    function card(i, extra) {
+      const li = el('li');
+      const a = el('a', null, i.t); a.href = i.u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      li.append(a, el('div', 'm', `${i.src}${i.c === 'welfare' ? '' : ' · ' + kst(i.d)}${extra ? ' · ' + extra : ''}`));
+      if (i.s) li.append(el('div', 's', i.s.length > 100 ? i.s.slice(0, 100) + '…' : i.s));
+      return li;
+    }
+    function listBlock(box, title, hint, rows, extraFn, limit = 8) {
+      const h = el('h2', null, title); h.append(el('span', null, `${rows.length}건`));
+      box.replaceChildren(h, el('p', 'hint', hint));
+      if (!rows.length) { box.append(el('div', 'empty-l', '해당하는 자료가 없습니다. 키워드나 기간을 넓혀 보세요.')); return; }
+      const ul = el('ul'); box.append(ul);
+      rows.forEach((r, idx) => { const c = card(r, extraFn?.(r)); if (idx >= limit) c.hidden = true; ul.append(c); });
+      if (rows.length > limit) {
+        const more = el('button', 'btn more', `나머지 ${rows.length - limit}건 더 보기`);
+        more.onclick = () => { ul.querySelectorAll('li[hidden]').forEach((x) => (x.hidden = false)); more.remove(); };
+        box.append(more);
+      }
+    }
+
+    // ---------- 핵심 수치 타일 ----------
+    function kpis(r) {
+      const box = $('kpis'); box.replaceChildren();
+      const defs = [
+        ['유관 복지서비스', r.welfare.length, '중앙부처 시행 중'],
+        ['관련 부처', new Set(r.welfare.map(ministry)).size, '서비스를 운영하는 부처 수'],
+        ['정책·제도 동향', r.policy.length, r.from ? `${r.from} 이후` : '수집 기간 전체'],
+        ['언론·현장 이슈', r.news.length, r.from ? `${r.from} 이후` : '수집 기간 전체'],
+      ];
+      for (const [l, v, s] of defs) {
+        const d = el('div', 'card kpi');
+        d.append(el('p', 'l', l), el('p', 'v', v.toLocaleString()), el('p', 's', s));
+        box.append(d);
+      }
+    }
+
+    // ---------- 가로 막대 (한 가지 색, 큰 순) ----------
+    function hbars(box, title, sub, rows, max = 8) {
+      box.replaceChildren(el('h2', null, title), el('p', 'sub', sub));
+      if (!rows.length) { box.append(el('div', 'nodata', '표시할 데이터가 없습니다.')); return; }
+      const total = rows.reduce((s, r) => s + r[1], 0), top = rows[0][1];
+      const wrap = el('div', 'hb'); wrap.setAttribute('role', 'list');
+      rows.slice(0, max).forEach(([name, n]) => {
+        const row = el('div', 'r'); row.setAttribute('role', 'listitem');
+        row.dataset.tip = `${name}: ${n}건 (${Math.round((n / total) * 100)}%)`;
+        row.tabIndex = 0;
+        const nm = el('span', 'n', name); nm.title = name;
+        const t = el('div', 't'); const f = el('div', 'f'); f.style.width = `${(n / top) * 100}%`; t.append(f);
+        row.append(nm, t, el('span', 'v', n));
+        wrap.append(row);
       });
+      box.append(wrap);
+      if (rows.length > max) box.append(el('p', 'sub', `상위 ${max}개 표시 · 전체 ${rows.length}개 중`));
+    }
 
-      function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-
-      function card(i, extra) {
-        const li = el('li');
-        const a = el('a', null, i.t); a.href = i.u; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        li.append(a);
-        li.append(el('div', 'm', `${i.src}${i.c === 'welfare' ? '' : ' · ' + kst(i.d)}${extra ? ' · ' + extra : ''}`));
-        if (i.s) li.append(el('div', 's', i.s.length > 100 ? i.s.slice(0, 100) + '…' : i.s));
-        return li;
+    // ---------- 일별(또는 주별) 추이: 정책 vs 언론 누적 막대 ----------
+    function buckets(r) {
+      // 수집된 데이터가 없는 앞쪽 기간은 빈 칸이 되므로, 수집이 시작된 날부터 그린다
+      const first = dated[0] ?? baseDate;
+      const start = r.from && r.from > first ? r.from : first;
+      const n = Math.round((Date.parse(baseDate) - Date.parse(start)) / 864e5) + 1;
+      const weekly = n > 31;
+      const list = [];
+      if (!weekly) for (let k = 0; k < n; k++) { const d = shiftDay(start, k); list.push({ s: d, e: d, label: d.slice(5).replace('-', '/') }); }
+      else { for (let e = baseDate; e >= start; e = shiftDay(e, -7)) { const s = shiftDay(e, -6); list.unshift({ s: s < start ? start : s, e, label: s.slice(5).replace('-', '/') }); } }
+      for (const b of list) { b.p = 0; b.n = 0; }
+      const add = (rows, key) => rows.forEach((i) => { const d = kst(i.d); const b = list.find((x) => d >= x.s && d <= x.e); if (b) b[key]++; });
+      add(r.policy, 'p'); add(r.news, 'n');
+      return { list, weekly };
+    }
+    const roundedTop = (x, y, w, h, rad) => `M${x},${y + h}V${y + rad}Q${x},${y} ${x + rad},${y}H${x + w - rad}Q${x + w},${y} ${x + w},${y + rad}V${y + h}Z`;
+    function trend(box, r) {
+      const { list, weekly } = buckets(r);
+      const start0 = list[0].s;
+      box.replaceChildren(el('h2', null, weekly ? '주별 이슈 추이' : '일별 이슈 추이'),
+        el('p', 'sub', `정책·제도 동향과 언론·현장 이슈가 언제 늘고 줄었는지 보여줍니다 (${start0} 이후 수집분). 출처마다 피드 범위가 달라 최근일이 많아 보일 수 있습니다.`));
+      const lg = el('div', 'legend');
+      lg.innerHTML = '<span><i style="background:var(--c1)"></i>정책·제도</span><span><i style="background:var(--c2)"></i>언론·현장</span>';
+      box.append(lg);
+      const W = 760, H = 230, L = 30, R = 6, T = 8, B = 26, iw = W - L - R, ih = H - T - B;
+      const maxV = Math.max(1, ...list.map((b) => b.p + b.n));
+      const step = [1, 2, 5, 10, 20, 50, 100].find((s) => maxV / s <= 4) ?? 100;
+      const top = Math.ceil(maxV / step) * step;
+      const y = (v) => T + ih - (v / top) * ih;
+      const s = svg('svg', { class: 'trend', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': '일별 정책·제도 및 언론·현장 이슈 건수 막대 차트' });
+      for (let v = 0; v <= top; v += step) {
+        s.append(svg('line', { class: v === 0 ? 'ax' : 'gl', x1: L, x2: W - R, y1: y(v), y2: y(v) }));
+        const t = svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = v; s.append(t);
       }
+      const slot = iw / list.length, bw = Math.min(24, slot - 6);
+      const every = Math.ceil(list.length / 8);
+      list.forEach((b, k) => {
+        const x = L + slot * k + (slot - bw) / 2;
+        const hp = (b.p / top) * ih, hn = (b.n / top) * ih;
+        const gap = b.p && b.n ? 2 : 0;
+        if (b.p) s.append(svg('path', { d: b.n ? `M${x},${y(b.p)}h${bw}v${hp}h-${bw}Z` : roundedTop(x, y(b.p), bw, hp, 4), fill: 'var(--c1)' }));
+        if (b.n) s.append(svg('path', { d: roundedTop(x, y(b.p + b.n), bw, Math.max(hn - gap, 1), 4), fill: 'var(--c2)' }));
+        const hit = svg('rect', { class: 'hit', x: L + slot * k, y: T, width: slot, height: ih, tabindex: 0 });
+        hit.dataset.tip = `${weekly ? b.s.slice(5) + '~' + b.e.slice(5) : b.s} · 정책 ${b.p} · 언론 ${b.n}`;
+        s.append(hit);
+        if (k % every === 0) { const t = svg('text', { x: L + slot * k + slot / 2, y: H - 8, 'text-anchor': 'middle' }); t.textContent = b.label; s.append(t); }
+      });
+      box.append(s);
+      const det = el('details', 'tbl'); det.append(el('summary', null, '표로 보기'));
+      const tb = el('table'); tb.innerHTML = '<thead><tr><th>기간</th><th>정책·제도</th><th>언론·현장</th></tr></thead>';
+      const bd = el('tbody');
+      list.forEach((b) => { const tr = el('tr'); [weekly ? `${b.s} ~ ${b.e}` : b.s, b.p, b.n].forEach((v) => tr.append(el('td', null, v))); bd.append(tr); });
+      tb.append(bd); det.append(tb); box.append(det);
+    }
 
-      function listSection(box, title, hint, rows, extraFn, limit = 15) {
-        box.replaceChildren(el('h2', null, `${title} (${rows.length}건)`), el('p', 'hint', hint));
-        if (!rows.length) { box.append(el('div', 'empty', '해당하는 자료가 없습니다. 키워드나 기간을 넓혀 보세요.')); return; }
-        const ul = el('ul'); box.append(ul);
-        rows.forEach((r, idx) => { const c = card(r, extraFn?.(r)); if (idx >= limit) c.hidden = true; ul.append(c); });
-        if (rows.length > limit) {
-          const more = el('button', 'btn more', `나머지 ${rows.length - limit}건 더 보기`);
-          more.onclick = () => { ul.querySelectorAll('li[hidden]').forEach((x) => (x.hidden = false)); more.remove(); };
-          box.append(more);
-        }
+    // ---------- 요약 문장 (수집 데이터에서 계산한 사실만) ----------
+    function sentence(r, subject) {
+      const mins = countBy(r.welfare.map(ministry));
+      const themes = countBy(r.welfare.flatMap((i) => i.g.filter((t) => !known.has(t))));
+      const span = r.from ? `${r.from}~${baseDate}` : '수집 기간 전체';
+      const parts = [`<strong>${subject}</strong> 관련 중앙부처 서비스는 <strong>${r.welfare.length}건</strong>`];
+      if (mins.length) parts[0] += `이며 ${mins[0][0]}(${mins[0][1]}건)가 가장 많이 운영합니다`;
+      if (themes.length) parts[0] += `. 주제는 ${themes.slice(0, 3).map((t) => `${t[0]}(${t[1]})`).join(', ')} 순으로 많습니다`;
+      parts.push(`${span} 정책·제도 동향은 <strong>${r.policy.length}건</strong>, 언론·현장 이슈는 <strong>${r.news.length}건</strong>입니다`);
+      return parts.join('. ') + '.';
+    }
+    function sentenceText(r, subject) { const d = document.createElement('div'); d.innerHTML = sentence(r, subject); return d.textContent; }
+
+    // ---------- 실행 ----------
+    function run(silent) {
+      const sel = [...document.querySelectorAll('#targets .chip[aria-pressed=true]')];
+      const extra = $('kw').value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+      if (!sel.length && !extra.length) {
+        if (!silent) alert('대상을 하나 이상 선택하거나 키워드를 입력해 주세요.');
+        $('out').hidden = true; $('empty').hidden = false; return;
       }
+      const names = sel.map((b) => b.dataset.name);
+      const targetKws = sel.flatMap((b) => b.dataset.kw.split(',')).map((s) => s.toLowerCase());
+      const days = Number($('days').value);
+      const from = days ? shiftDay(baseDate, -(days - 1)) : '';
+      const text = (i) => `${i.t} ${i.s}`.toLowerCase();
+      // 대상(OR)과 추가 키워드(OR)를 모두 만족해야 한다 → 키워드를 더하면 결과가 좁아진다
+      const hit = (i) => (!targetKws.length || targetKws.some((k) => text(i).includes(k))) && (!extra.length || extra.some((k) => text(i).includes(k)));
+      const welfare = items.filter((i) => {
+        if (i.c !== 'welfare') return false;
+        const byTag = !names.length || names.some((n) => i.g.includes(n));
+        const byKw = !extra.length || extra.some((k) => (text(i) + ' ' + i.g.join(' ').toLowerCase()).includes(k));
+        return byTag && byKw;
+      });
+      const feed = items.filter((i) => i.c !== 'welfare' && hit(i) && (!from || kst(i.d) >= from));
+      const sortNew = (a, b) => b.d.localeCompare(a.d);
+      const isPolicy = (i) => i.c === 'grant' || i.src === '보건복지부';
+      const policy = feed.filter(isPolicy).sort(sortNew);
+      const news = feed.filter((i) => !isPolicy(i)).sort(sortNew);
+      const subject = [...names, ...extra].join('·');
+      result = { names, extra, from, policy, welfare, news, subject };
 
-      const ministry = (i) => (i.src.split('·')[1] ?? i.src);
+      $('empty').hidden = true; $('out').hidden = false; ran = true;
+      $('sentence').innerHTML = sentence(result, subject);
+      kpis(result);
+      hbars($('c-min'), '소관 부처별 서비스', '이미 서비스를 운영하는 부처 — 많을수록 경쟁·중복 가능성', countBy(welfare.map(ministry)));
+      hbars($('c-theme'), '주제별 서비스', '서비스가 적은 주제는 공백 후보일 수 있습니다 (판단은 직접)', countBy(welfare.flatMap((i) => i.g.filter((t) => !known.has(t)))), 10);
+      trend($('c-trend'), result);
+      listBlock($('s-policy'), '정책·제도 동향', `보건복지부 보도자료·공고 중 조건과 일치하는 자료${from ? ` (${from} 이후)` : ''}`, policy);
+      listBlock($('s-welfare'), '유관 복지서비스', '이미 시행 중인 중앙부처 서비스입니다. 계획 사업과의 중복·차별점을 검토하세요.', welfare, ministry, 8);
+      listBlock($('s-news'), '언론·현장 이슈', `기사 제목 · 문제의 시급성 근거로 활용${from ? ` (${from} 이후)` : ''}`, news);
+      $('copied').textContent = '';
+    }
 
-      function run() {
-        const sel = [...document.querySelectorAll('#targets .chip[aria-pressed=true]')];
-        const extra = $('kw').value.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
-        if (!sel.length && !extra.length) { alert('대상을 하나 이상 선택하거나 키워드를 입력해 주세요.'); return; }
-        const names = sel.map((b) => b.dataset.name);
-        const targetKws = sel.flatMap((b) => b.dataset.kw.split(',')).map((s) => s.toLowerCase());
-        const days = Number($('days').value);
-        const from = days ? new Date(Date.parse(baseDate + 'T00:00:00Z') - (days - 1) * 864e5).toISOString().slice(0, 10) : '';
-        const text = (i) => `${i.t} ${i.s}`.toLowerCase();
-        // 대상(OR) 그리고 추가 키워드(OR)를 모두 만족해야 한다 → 키워드를 더하면 결과가 좁아진다
-        const hit = (i) => (!targetKws.length || targetKws.some((k) => text(i).includes(k)))
-          && (!extra.length || extra.some((k) => text(i).includes(k)));
+    function toMarkdown() {
+      const r = result; const L = [];
+      L.push(`# 환경분석 근거 자료: ${r.subject}`, '', `- 기준일: ${baseDate}${r.from ? ` / 조회 기간: ${r.from} ~ ${baseDate}` : ''}`,
+        '- 공개 데이터를 자동 수집한 자료입니다. 인용 전 원문을 확인하세요.', '', `> ${sentenceText(r, r.subject)}`, '');
+      const sec = (title, rows, fmt) => { L.push(`## ${title} (${rows.length}건)`, ''); rows.length ? rows.forEach((i) => L.push(fmt(i))) : L.push('- 해당 자료 없음'); L.push(''); };
+      sec('1. 정책·제도 동향', r.policy, (i) => `- [${i.t}](${i.u}) — ${i.src}, ${kst(i.d)}`);
+      const mins = countBy(r.welfare.map(ministry)).slice(0, 6);
+      if (mins.length) L.push(`소관 부처 분포: ${mins.map(([k, v]) => `${k} ${v}건`).join(', ')}`, '');
+      sec('2. 유관 복지서비스', r.welfare, (i) => `- [${i.t}](${i.u}) — ${ministry(i)}${i.s ? ': ' + i.s.slice(0, 80) : ''}`);
+      sec('3. 언론·현장 이슈', r.news, (i) => `- [${i.t}](${i.u}) — ${i.src}, ${kst(i.d)}`);
+      L.push('> 출처: 한국사회보장정보원·복지로(공공데이터포털), 보건복지부, 더버터, 에이블뉴스');
+      return L.join('\n');
+    }
 
-        // 복지서비스: 선택 대상 태그 일치 or 키워드 일치. 추가 키워드가 있으면 그 키워드도 만족해야 좁혀진다.
-        const welfare = items.filter((i) => {
-          if (i.c !== 'welfare') return false;
-          const byTag = names.some((n) => i.g.includes(n));
-          const byKw = extra.length ? extra.some((k) => (text(i) + ' ' + i.g.join(' ').toLowerCase()).includes(k)) : true;
-          return (names.length ? byTag : true) && byKw;
-        });
-        const feed = items.filter((i) => i.c !== 'welfare' && hit(i) && (!from || kst(i.d) >= from));
-        const sortNew = (a, b) => b.d.localeCompare(a.d);
-        const policy = feed.filter((i) => i.c === 'grant' || i.src === '보건복지부').sort(sortNew);
-        const news = feed.filter((i) => !(i.c === 'grant' || i.src === '보건복지부')).sort(sortNew);
-
-        $('out').hidden = false;
-        listSection($('s-policy'), '1. 정책·제도 동향', `보건복지부 보도자료·공고 중 선택 조건과 일치하는 자료${from ? ` (${from} 이후)` : ''}`, policy);
-
-        // 유관 복지서비스 + 분포 통계
-        listSection($('s-welfare'), '2. 유관 복지서비스', '이미 시행 중인 중앙부처 서비스입니다. 계획 사업과의 중복·차별점을 검토하는 데 쓰세요.', welfare, (i) => ministry(i), 10);
-        if (welfare.length) {
-          const count = (arr) => Object.entries(arr.reduce((m, k) => ((m[k] = (m[k] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1]);
-          const byMin = count(welfare.map(ministry)).slice(0, 6);
-          const themes = count(welfare.flatMap((i) => i.g.filter((t) => !known.has(t)))).slice(0, 8);
-          const st = el('div', 'stats');
-          st.append(el('div', 'stat', `소관부처: ${byMin.map(([k, v]) => `${k} ${v}`).join(' · ')}`));
-          if (themes.length) st.append(el('div', 'stat', `주제: ${themes.map(([k, v]) => `${k} ${v}`).join(' · ')}`));
-          $('s-welfare').querySelector('.hint').after(st);
-        }
-        listSection($('s-news'), '3. 언론·현장 이슈', `더버터·에이블뉴스 등 기사 제목${from ? ` (${from} 이후)` : ''} — 문제의 시급성 근거로 활용`, news);
-
-        result = { names, extra, from, policy, welfare, news };
-        $('copied').textContent = '';
-        $('out').scrollIntoView({ behavior: 'smooth' });
-      }
-
-      function toMarkdown() {
-        const r = result; const L = [];
-        const subject = [...r.names, ...r.extra].join(', ');
-        L.push(`# 환경분석 근거 자료: ${subject}`, '', `- 기준일: ${baseDate}${r.from ? ` / 조회 기간: ${r.from} ~ ${baseDate}` : ''}`,
-          '- 공개 데이터를 자동 수집한 자료입니다. 인용 전 원문을 확인하세요.', '');
-        const sec = (title, rows, fmt) => { L.push(`## ${title} (${rows.length}건)`, ''); rows.length ? rows.forEach((i) => L.push(fmt(i))) : L.push('- 해당 자료 없음'); L.push(''); };
-        sec('1. 정책·제도 동향', r.policy, (i) => `- [${i.t}](${i.u}) — ${i.src}, ${kst(i.d)}`);
-        sec('2. 유관 복지서비스', r.welfare, (i) => `- [${i.t}](${i.u}) — ${ministry(i)}${i.s ? ': ' + i.s.slice(0, 80) : ''}`);
-        sec('3. 언론·현장 이슈', r.news, (i) => `- [${i.t}](${i.u}) — ${i.src}, ${kst(i.d)}`);
-        L.push('> 출처: 한국사회보장정보원·복지로(공공데이터포털), 보건복지부, 더버터, 에이블뉴스');
-        return L.join('\n');
-      }
-
-      $('run').onclick = run;
-      $('kw').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
-      $('copy').onclick = async () => {
-        if (!result) return;
-        try { await navigator.clipboard.writeText(toMarkdown()); $('copied').textContent = '복사했습니다'; }
-        catch { $('copied').textContent = '복사에 실패했습니다. 브라우저 권한을 확인하세요.'; }
-      };
-    </script>
-  </body>
-</html>
+    $('targets').addEventListener('click', (e) => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+      if (ran) run(true);
+    });
+    $('days').addEventListener('change', () => ran && run(true));
+    $('run').onclick = () => run(false);
+    $('kw').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(false); });
+    $('copy').onclick = async () => {
+      if (!result) return;
+      try { await navigator.clipboard.writeText(toMarkdown()); $('copied').textContent = '복사했습니다'; }
+      catch { $('copied').textContent = '복사에 실패했습니다. 브라우저 권한을 확인하세요.'; }
+    };
+  </script>
+</Layout>

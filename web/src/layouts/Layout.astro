@@ -1,0 +1,51 @@
+---
+import '../styles/global.css';
+const { title, active } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title}</title>
+    <link rel="icon" href={`data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#2a78d6"/><path d="M16 24s-7-4.4-7-9.6A4.2 4.2 0 0 1 16 12a4.2 4.2 0 0 1 7 2.4C23 19.6 16 24 16 24z" fill="#fff"/></svg>')}`} />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href={`${base}/`}>
+          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--accent)"/><path d="M16 24s-7-4.4-7-9.6A4.2 4.2 0 0 1 16 12a4.2 4.2 0 0 1 7 2.4C23 19.6 16 24 16 24z" fill="var(--on-accent)"/></svg>
+          공익큐레이션
+        </a>
+        <nav class="tabs-nav" aria-label="주 메뉴">
+          <a href={`${base}/`} aria-current={active === 'home' ? 'page' : undefined}>큐레이션</a>
+          <a href={`${base}/analysis/`} aria-current={active === 'analysis' ? 'page' : undefined}>환경분석 노트</a>
+        </nav>
+      </div>
+    </header>
+    <slot />
+    <div id="tip" role="tooltip"></div>
+    <script is:inline>
+      // 공통 툴팁: data-tip 속성이 있는 요소 위에서 표시
+      (() => {
+        const tip = document.getElementById('tip');
+        const show = (t, x, y) => {
+          tip.textContent = t; tip.style.display = 'block';
+          const w = tip.offsetWidth, h = tip.offsetHeight;
+          tip.style.left = Math.min(x + 14, innerWidth - w - 8) + 'px';
+          tip.style.top = (y - h - 12 < 4 ? y + 18 : y - h - 12) + 'px';
+        };
+        document.addEventListener('mousemove', (e) => {
+          const t = e.target.closest?.('[data-tip]');
+          t ? show(t.dataset.tip, e.clientX, e.clientY) : (tip.style.display = 'none');
+        });
+        document.addEventListener('focusin', (e) => {
+          const t = e.target.closest?.('[data-tip]'); if (!t) return;
+          const r = t.getBoundingClientRect(); show(t.dataset.tip, r.left + r.width / 2, r.top);
+        });
+        document.addEventListener('focusout', () => (tip.style.display = 'none'));
+      })();
+    </script>
+  </body>
+</html>
