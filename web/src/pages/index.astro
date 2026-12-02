@@ -53,6 +53,7 @@ const catName = (c: string) => CATS[c] ?? c;
   </head>
   <body>
     <header>
+      <nav style="font-size:14px"><a href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/analysis/`} style="color:var(--accent);text-decoration:none">환경분석 노트 →</a></nav>
       <h1>공익큐레이션</h1>
       <p class="sub">기준일 {data.date} · 복지·공모·소식을 한곳에서 · 전체 {items.length}건</p>
       <div class="bar" id="tabs">
