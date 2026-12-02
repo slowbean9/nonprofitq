@@ -23,7 +23,7 @@ function toIso(v) {
   return isNaN(d) ? new Date().toISOString() : d.toISOString();
 }
 
-async function readFeed({ url, source, category, tags = [], limit = 30 }) {
+async function readFeed({ url, source, category, tags = [], limit = 100 }) {
   const xml = await fetchText(url);
   const raw = parser.parse(xml)?.rss?.channel?.item ?? [];
   const list = Array.isArray(raw) ? raw : [raw];

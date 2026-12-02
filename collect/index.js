@@ -6,7 +6,7 @@ import { mask } from './lib/http.js';
 
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
 const targets = sources.filter((s) => !only || s.name === only);
-const KEEP_DAYS = 60; // 피드형 항목 보관 기간 (카탈로그형 welfare 는 항상 최신 목록 유지)
+const KEEP_DAYS = 90; // 피드형 항목 보관 기간 (카탈로그형 welfare 는 항상 최신 목록 유지)
 
 const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // KST
 
