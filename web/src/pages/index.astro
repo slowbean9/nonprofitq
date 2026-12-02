@@ -1,0 +1,124 @@
+---
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// 빌드는 web/ 에서 실행하므로 ../data 가 수집 결과 폴더
+const data = JSON.parse(readFileSync(resolve(process.cwd(), '../data/latest.json'), 'utf8'));
+const items: any[] = data.items;
+
+const CATS: Record<string, string> = {
+  all: '전체', welfare: '복지서비스', grant: '공모·공고', news: '뉴스', law: '법률', event: '행사', volunteer: '봉사',
+};
+const present = new Set(items.map((i) => i.category));
+const tabs = Object.entries(CATS).filter(([k]) => k === 'all' || present.has(k));
+
+const LIFE = ['영유아', '아동', '청소년', '청년', '중장년', '노년', '임신·출산'];
+const ymd = (iso: string) => new Date(Date.parse(iso) + 9 * 3600e3).toISOString().slice(0, 10);
+const catName = (c: string) => CATS[c] ?? c;
+---
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>공익큐레이션 · {data.date}</title>
+    <style>
+      :root { --bg:#f7f7f5; --card:#fff; --ink:#1c1c1a; --mute:#6b6b66; --line:#e4e3de; --accent:#1f6f5c; --accent-bg:#e3f1ed; }
+      @media (prefers-color-scheme: dark) { :root { --bg:#161615; --card:#201f1d; --ink:#ecebe6; --mute:#9a9992; --line:#33322f; --accent:#6fcdb4; --accent-bg:#1d332d; } }
+      * { box-sizing: border-box; }
+      body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 -apple-system,"Pretendard","Malgun Gothic",sans-serif; }
+      header, main { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+      header { padding-top: 32px; }
+      h1 { margin:0; font-size: 24px; }
+      .sub { color:var(--mute); font-size: 14px; margin: 4px 0 20px; }
+      .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom: 12px; }
+      .tab, .chip { border:1px solid var(--line); background:var(--card); color:var(--ink); padding:6px 12px; border-radius:999px; font-size:14px; cursor:pointer; }
+      .tab[aria-pressed="true"], .chip[aria-pressed="true"] { background:var(--accent-bg); border-color:var(--accent); color:var(--accent); font-weight:600; }
+      .tab small { color:var(--mute); margin-left:4px; }
+      input[type=search] { flex:1; min-width:200px; padding:9px 14px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink); font-size:15px; }
+      .meta { color:var(--mute); font-size:13px; margin: 8px 0 12px; }
+      ul { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+      li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+      li[hidden] { display:none; }
+      li a { color:inherit; text-decoration:none; }
+      li a:hover h3 { text-decoration: underline; }
+      h3 { margin:0 0 4px; font-size:16px; line-height:1.4; }
+      .sum { margin:0 0 8px; color:var(--mute); font-size:14px; }
+      .row { display:flex; gap:8px; flex-wrap:wrap; font-size:12px; color:var(--mute); align-items:center; }
+      .badge { background:var(--accent-bg); color:var(--accent); padding:2px 8px; border-radius:6px; font-weight:600; }
+      .tag { border:1px solid var(--line); padding:1px 7px; border-radius:6px; }
+      footer { max-width:980px; margin:32px auto; padding:0 20px; color:var(--mute); font-size:12px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>공익큐레이션</h1>
+      <p class="sub">기준일 {data.date} · 복지·공모·소식을 한곳에서 · 전체 {items.length}건</p>
+      <div class="bar" id="tabs">
+        {tabs.map(([k, label]) => (
+          <button class="tab" data-cat={k} aria-pressed={k === 'all' ? 'true' : 'false'}>
+            {label}<small>{k === 'all' ? items.length : items.filter((i) => i.category === k).length}</small>
+          </button>
+        ))}
+      </div>
+      <div class="bar">
+        <input type="search" id="q" placeholder="검색 (예: 장애인, 돌봄, 청년)" aria-label="검색" />
+      </div>
+      <div class="bar" id="life">
+        {LIFE.map((t) => <button class="chip" data-tag={t} aria-pressed="false">{t}</button>)}
+      </div>
+    </header>
+    <main>
+      <p class="meta" id="count"></p>
+      <ul id="list">
+        {items.map((i) => (
+          <li data-cat={i.category} data-tags={i.tags.join('|')} data-text={`${i.title} ${i.summary} ${i.tags.join(' ')}`.toLowerCase()}>
+            <a href={i.url} target="_blank" rel="noopener noreferrer">
+              <h3>{i.title}</h3>
+              {i.summary && <p class="sum">{i.summary.length > 110 ? i.summary.slice(0, 110) + '…' : i.summary}</p>}
+            </a>
+            <div class="row">
+              <span class="badge">{catName(i.category)}</span>
+              <span>{i.source}</span>
+              {i.category !== 'welfare' && <span>· {ymd(i.publishedAt)}</span>}
+              {i.deadline && <span>· 마감 {ymd(i.deadline)}</span>}
+              {i.tags.slice(0, 3).map((t: string) => <span class="tag">{t}</span>)}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </main>
+    <footer>
+      출처: 한국사회보장정보원·복지로(공공데이터포털), 보건복지부, 더버터, 에이블뉴스. 뉴스는 제목과 링크만 제공하며 저작권은 각 언론사에 있습니다. 신청 조건과 기간은 반드시 원문에서 확인하세요.
+    </footer>
+    <script is:inline>
+      const lis = [...document.querySelectorAll('#list li')];
+      const state = { cat: 'all', q: '', tags: new Set() };
+      function apply() {
+        let n = 0;
+        for (const li of lis) {
+          const tags = li.dataset.tags.split('|');
+          const ok = (state.cat === 'all' || li.dataset.cat === state.cat)
+            && (!state.q || li.dataset.text.includes(state.q))
+            && [...state.tags].every((t) => tags.includes(t));
+          li.hidden = !ok; if (ok) n++;
+        }
+        document.getElementById('count').textContent = n + '건';
+      }
+      document.getElementById('tabs').addEventListener('click', (e) => {
+        const b = e.target.closest('.tab'); if (!b) return;
+        state.cat = b.dataset.cat;
+        document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-pressed', x === b));
+        apply();
+      });
+      document.getElementById('life').addEventListener('click', (e) => {
+        const b = e.target.closest('.chip'); if (!b) return;
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', on);
+        on ? state.tags.add(b.dataset.tag) : state.tags.delete(b.dataset.tag);
+        apply();
+      });
+      document.getElementById('q').addEventListener('input', (e) => { state.q = e.target.value.trim().toLowerCase(); apply(); });
+      apply();
+    </script>
+  </body>
+</html>

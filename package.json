@@ -1,0 +1,15 @@
+{
+  "name": "nonprofitq",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "공익(사회복지·공모·법률·행사·봉사) 정보 큐레이션",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "collect": "node --env-file-if-exists=.env collect/index.js",
+    "collect:only": "node --env-file-if-exists=.env collect/index.js --only"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.5.0"
+  }
+}
