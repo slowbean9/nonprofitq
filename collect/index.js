@@ -3,6 +3,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { sources } from './sources/index.js';
 import { mask } from './lib/http.js';
+import { filterItems } from './lib/filter.js';
 
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
 const targets = sources.filter((s) => !only || s.name === only);
@@ -33,15 +34,20 @@ for (const s of targets) {
 // 병합: 교체형 소스의 이전 항목은 버리고, 나머지는 누적 (새 항목이 같은 id 를 덮어씀)
 const cutoff = Date.now() - KEEP_DAYS * 86400e3;
 const kept = prev.filter((i) => !replaced.has(i.collector) && (i.category === 'welfare' || Date.parse(i.publishedAt) >= cutoff));
-const merged = [...new Map([...kept, ...fresh].map((i) => [i.id, i])).values()]
+const all = [...new Map([...kept, ...fresh].map((i) => [i.id, i])).values()]
   .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+
+// 무관한 항목(부고·채용·의료 공고 등) 제거. 이전에 누적된 항목에도 적용된다.
+const { kept: merged, dropped } = filterItems(all);
 
 const counts = merged.reduce((m, i) => ((m[i.category] = (m[i.category] ?? 0) + 1), m), {});
 
 await mkdir('data', { recursive: true });
-const out = JSON.stringify({ date: today, generatedAt: new Date().toISOString(), report, counts, items: merged }, null, 2);
+const out = JSON.stringify({ date: today, generatedAt: new Date().toISOString(), report, counts, filtered: dropped.length, items: merged }, null, 2);
 await writeFile(`data/${today}.json`, out); // 로컬 참고용 (git 제외)
 // 저장소에 커밋되는 파일은 용량을 줄이기 위해 압축 형태로 저장
 await writeFile('data/latest.json', JSON.stringify(JSON.parse(out)));
 console.table(report);
 console.log(`총 ${merged.length}건`, counts, `→ data/${today}.json`);
+console.log(`제외 ${dropped.length}건`);
+for (const d of dropped) console.log(`  - [${d.reason}] ${d.source} | ${d.title}`);
